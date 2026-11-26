@@ -89,27 +89,18 @@ function loadBitstreamList() {
         .then(response => response.json())
         .then(data => {
             const dropdown = document.getElementById('bitstream-dropdown');
-            data.bitstreams.forEach(name => {
+            if (data.error) {
+                console.warn(data.error);
+            }
+            data.bitstreams.forEach(b => {
                 const option = document.createElement('option');
-                option.value = name;
-                option.textContent = name;
+                option.value = b.name;
+                option.textContent = b.name;
+                // resolution comes from the server: the number after the board in zPulse_<board>_<rate>
+                option.dataset.resolution = b.resolution ?? '';
                 dropdown.appendChild(option);
             });
         });
-}
-
-function resolutionFromName(name) {
-    const match = name.match(/(\d+)(?:_(\d+))?/);
-    if (!match) {
-        return null;
-    }
-    const integerPart = match[1];
-    const decimalPart = match[2] || '0';
-    const gbps = parseFloat(`${integerPart}.${decimalPart}`);
-    if (gbps <= 0) {
-        return null;
-    }
-    return 1000.0 / gbps;
 }
 
 function buildPulseTabButton(ch, p) {
@@ -491,8 +482,8 @@ function wireUpTabButtons() {
 
 
 document.getElementById('bitstream-dropdown').addEventListener('change', function () {
-    const name = this.value;
-    const resolution = resolutionFromName(name);
+    const selected = this.options[this.selectedIndex];
+    const resolution = selected && selected.dataset.resolution ? parseFloat(selected.dataset.resolution) : null;
     document.getElementById('resolution').value = resolution !== null ? resolution : '';
     RESOLUTION = resolution;
     for (let i = 0; i < CHANNELS; i++) {
@@ -611,7 +602,7 @@ fetch('/api/status')
         if (data.loaded) {
             document.getElementById('bitstream-selector').style.display = 'block';
             document.getElementById('channel-gui').style.display = 'block';
-            const resolution = resolutionFromName(data.bitstream_name);
+            const resolution = data.resolution ?? null;
             document.getElementById('resolution').value = resolution !== null ? resolution : '';
             RESOLUTION = resolution;
             for (let i = 0; i < CHANNELS; i++) {

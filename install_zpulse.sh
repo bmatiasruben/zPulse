@@ -26,7 +26,8 @@ detect_board() {
 
 ZPULSE_BOARD="${1:-$(detect_board)}"
 
-# ASSET_PREFIX: name of the release assets of the board, followed by the line rate (zPulse_zcu102_16.bit)
+# ASSET_PREFIX: name of the release assets of the board, followed by the line rate (zPulse_zcu102_16.bit).
+#               The files keep that name on the board, the GUIs only list the ones of the board
 # HAS_SI570:    the GT reference clock comes from a Si570 that has to be programmed at boot
 # BOARD_HOME:   home of the default user of the Pynq image
 # JUPYTER_ROOT: directory served by Jupyter
@@ -105,10 +106,8 @@ if [ -z "$ASSETS" ]; then
     echo "  WARNING: No .bit/.hwh files for $ZPULSE_BOARD found in latest release."
 else
     for URL in $ASSETS; do
-        ASSET=$(basename "$URL")
-        # Stored as zPulse_<rate>: the web UI takes the line rate from the first number in the name
-        FILENAME="zPulse_${ASSET#"$ASSET_PREFIX"}"
-        echo "  Downloading $ASSET..."
+        FILENAME=$(basename "$URL")
+        echo "  Downloading $FILENAME..."
         curl -L --progress-bar "$URL" -o "/tmp/$FILENAME"
         cp "/tmp/$FILENAME" "$WEBSERVER_DIR/zPulse/Bitstream/$FILENAME"
         cp "/tmp/$FILENAME" "$JUPYTER_ZPULSE/Bitstream/$FILENAME"
@@ -179,6 +178,8 @@ echo "[7/7] Installing Flask and setting up web server..."
 cat > "$BOARD_HOME/start_zpulse.sh" << EOF
 #!/bin/bash
 $ENV_SETUP
+# the web server only lists the bitstreams of this board (zPulse_${ZPULSE_BOARD}_<rate>.bit)
+export ZPULSE_BOARD=$ZPULSE_BOARD
 cd $WEBSERVER_DIR
 exec $PYTHON app.py
 EOF

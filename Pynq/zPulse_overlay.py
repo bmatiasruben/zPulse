@@ -3,9 +3,14 @@
 #  SPDX-License-Identifier: GPL-3.0-or-later
 #  ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- --
 from pynq import Overlay, MMIO, GPIO
+from pathlib import Path
 import numpy as np
 import math
+import os
+import re
 import time
+
+BOARDS = ("zcu102", "pz_zu7ev")  #: Supported boards, bitstreams are named zPulse_<board>_<rate>.bit
 
 CHANNELS: int = 8  #: Number of channels
 MEMORY_WIDTH: int = 64
@@ -16,6 +21,67 @@ PHASE_MAX_CODES: int = 4 * PHASE_STEPS_PER_UI - 1  #: Fine phase range (4 UI), s
 PHASE_APPLY = 1 << 16
 PHASE_REALIGN = 1 << 17
 PHASE_RESET = 1 << 31
+
+def detect_board():
+    """Return the board zPulse runs on (one of BOARDS), or None if it can't be determined.
+    ZPULSE_BOARD (set by the installer for the web server) has priority. Otherwise the same
+    sources as the installer are used: the BOARD variable of Pynq, its profile script (BOARD
+    is missing under systemd/sudo) and the device tree model."""
+    forced = os.environ.get("ZPULSE_BOARD", "").strip().lower()
+    if forced in BOARDS:
+        return forced
+
+    ids = [os.environ.get("BOARD", "")]
+    for path in ("/etc/profile.d/boardname.sh", "/proc/device-tree/model"):
+        try:
+            ids.append(Path(path).read_text(errors="ignore").replace("\0", ""))
+        except OSError:
+            pass
+    ids = " ".join(ids).lower()
+    if "zcu102" in ids:
+        return "zcu102"
+    if "zu7ev" in ids:
+        return "pz_zu7ev"
+    return None
+
+def _split_bitstream_name(name):
+    """Split zPulse_<board>_<rate> into (board, rest of the name), or (None, None)."""
+    # longest board first, so a board name that is a prefix of another can't match the wrong one
+    for board in sorted(BOARDS, key=len, reverse=True):
+        prefix = f"zPulse_{board}_"
+        if name.startswith(prefix):
+            return board, name[len(prefix):]
+    return None, None
+
+def line_rate_from_name(name):
+    """Line rate in Gbps from a bitstream name (zPulse_pz_zu7ev_12_5 -> 12.5), or None.
+    The number is read after the board, the board itself can contain digits (zcu102)."""
+    _, rest = _split_bitstream_name(Path(name).stem)
+    match = re.match(r"(\d+)(?:_(\d+))?(?:_|$)", rest or "")
+    if not match:
+        return None
+    rate = float(f"{match[1]}.{match[2] or 0}")
+    return rate if rate > 0 else None
+
+def resolution_from_name(name):
+    """Step resolution in ps (one bit at the line rate of the bitstream), or None."""
+    rate = line_rate_from_name(name)
+    return 1000.0 / rate if rate else None
+
+def find_bitstreams(directory, board=None):
+    """Return {name: path to .bit} of the bitstreams of the board in directory that have their
+    .hwh next to them. If the board is None (not detected), bitstreams of any supported board
+    are returned. Files named otherwise are skipped."""
+    found = {}
+    for bit_file in sorted(Path(directory).glob("*.bit")):
+        bit_board, _ = _split_bitstream_name(bit_file.stem)
+        if bit_board is None or (board is not None and bit_board != board):
+            continue
+        if not bit_file.with_suffix(".hwh").exists():
+            print(f"Skipping '{bit_file.name}': missing '{bit_file.with_suffix('.hwh').name}'")
+            continue
+        found[bit_file.stem] = bit_file
+    return found
 
 def lcm(a: int, b: int) -> int:
     return int(a * b / math.gcd(a, b))

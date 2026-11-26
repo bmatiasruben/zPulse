@@ -1,6 +1,6 @@
 from flask import Flask, jsonify, request, render_template
 from pathlib import Path
-from zPulse.zPulse_overlay import zPulseOverlay
+from zPulse.zPulse_overlay import zPulseOverlay, detect_board, find_bitstreams, resolution_from_name
 import threading
 from hardware import generate_waveform
 import copy
@@ -10,6 +10,10 @@ import subprocess
 SCRIPT_DIR = Path(__file__).resolve().parent
 bitstream_dir = SCRIPT_DIR / "zPulse" / "Bitstream"
 SI570_BIN = Path("/home/root/jupyter_notebooks/zPulse/Clocking/si570_usr_mgt_100mhz")  # only installed on boards with a Si570
+
+BOARD = detect_board()  # only the bitstreams of this board (zPulse_<board>_<rate>.bit) are offered
+if BOARD is None:
+    print("WARNING: board not detected, bitstreams of every supported board are listed")
 
 app = Flask(__name__)
 
@@ -38,36 +42,32 @@ def index():
 
 @app.route('/api/status', methods=['GET'])
 def get_status():
-    return jsonify(loaded=(ol is not None), bitstream_name=current_bitstream_name)
+    resolution = resolution_from_name(current_bitstream_name) if current_bitstream_name else None
+    return jsonify(loaded=(ol is not None), bitstream_name=current_bitstream_name,
+                   resolution=resolution, board=BOARD)
 
 @app.route('/api/bitstreams', methods=['GET'])
 def get_bitstreams():
     if not bitstream_dir.exists():
-        return jsonify(bitstreams=[], error="Bitstream directory not found"), 404
-    
-    # Collect all .bit files and check for matching .hwh
-    all_bit_files = list(bitstream_dir.glob("*.bit"))
-    bit_files = []
-    for bit_file in all_bit_files:
-        hwh_file = bit_file.with_suffix(".hwh")
-        if hwh_file.exists():
-            bit_files.append(bit_file)
-        else:
-            print(f"Skipping '{bit_file.name}': missing '{hwh_file.name}'")
+        return jsonify(bitstreams=[], board=BOARD, error="Bitstream directory not found"), 404
 
-    if not bit_files:
-        return jsonify(bitstreams=[], error="No matching .bit/.hwh pairs found"), 404
+    bitstreams = find_bitstreams(bitstream_dir, BOARD)
+    if not bitstreams:
+        return jsonify(bitstreams=[], board=BOARD,
+                       error=f"No zPulse_{BOARD or '<board>'}_<rate> .bit/.hwh pairs found"), 404
 
-    return jsonify(bitstreams=[f.stem for f in bit_files])
+    return jsonify(board=BOARD, bitstreams=[{"name": name, "resolution": resolution_from_name(name)}
+                                            for name in bitstreams])
 
 @app.route('/api/load_bitstream', methods=['POST'])
 def load_bitstream():
     global ol, current_bitstream_name
     data = request.json
     name = data['name']
-    bit_path = bitstream_dir / f"{name}.bit"
+    # only names that were listed, so neither another board's bitstream nor a path can be loaded
+    bit_path = find_bitstreams(bitstream_dir, BOARD).get(name) if bitstream_dir.exists() else None
 
-    if not bit_path.exists() or not bit_path.with_suffix('.hwh').exists():
+    if bit_path is None:
         return jsonify(status="error", message=f"Bitstream '{name}' not found"), 404
     if SI570_BIN.exists():
         with hw_lock:

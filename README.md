@@ -130,7 +130,7 @@ If the board is not detected the script stops without installing anything. Selec
 curl -sSL https://raw.githubusercontent.com/bmatiasruben/zPulse/main/install_zpulse.sh | sudo bash -s pz_zu7ev
 ```
 
-The installer picks the release assets by name, followed by the line rate in Gbps (`12_5` is 12.5 Gbps):
+The installer picks the release assets of the board by name, `zPulse_<board>_<rate>`, where the rate is the line rate in Gbps (`12_5` is 12.5 Gbps). They keep that name on the board, and both the web UI and the Jupyter GUI only list the bitstreams of the board they run on:
 
 | Board      | Argument   | Release assets                                      |
 | ---------- | ---------- | --------------------------------------------------- |
@@ -157,7 +157,7 @@ http://<board-ip>:9090
 
 The web UI is the recommended interface for controlling zPulse. Once the board is powered on, navigate to `http://<board-ip>:5000` from any browser on the same network. From there:
 
-1. Select a bitstream from the dropdown and click **Load Bitstream** — the FPGA will be programmed automatically and the resolution set based on the bitstream filename (e.g. `zPulse_16.bit` sets 62.5 ps resolution)
+1. Select a bitstream from the dropdown and click **Load Bitstream** — the FPGA will be programmed automatically and the resolution set based on the line rate after the board in the filename (e.g. `zPulse_zcu102_16.bit` sets 62.5 ps resolution). Only the bitstreams of the board are listed
 2. Use the channel tabs to configure each channel independently: period, delay, pulses (width and start), drive controls (pre/post emphasis and amplitude), fine phase, and enable/disable
 3. Settings are preserved server-side and visible to any browser connecting to the same board
 
