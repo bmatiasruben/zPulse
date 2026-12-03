@@ -25,3 +25,7 @@ set_property PACKAGE_PIN F11 [get_ports clk_10mhz_in]
 set_property PACKAGE_PIN E10 [get_ports clk_10mhz_out]
 set_property PACKAGE_PIN AH12 [get_ports user_si570_clk_p]
 set_property PACKAGE_PIN W10 [get_ports clk_gt_internal_p]
+
+# Dedicated MGT reference clock (125 MHz): QPLL reference in normal operation (gt_refclk_ctrl), and
+# through ODIV2 / BUFG_GT the fabric copy used for the 10 MHz output and GTGREFCLK
+create_clock -period 8.000 -name mgt_refclk [get_ports clk_gt_internal_p]

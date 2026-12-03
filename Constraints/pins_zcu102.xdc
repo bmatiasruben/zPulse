@@ -32,3 +32,7 @@ set_property IOSTANDARD DIFF_SSTL12 [get_ports user_si570_clk_n]
 
 set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets bd/zcu102_zpulse_i/clk_wiz_2/inst/clk_out1_zcu102_zpulse_clk_wiz_2_0]
 set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets bd/zcu102_zpulse_i/clk_wiz_2/inst/clk_out1_zcu102_zpulse_clk_wiz_0_0]
+
+# Dedicated MGT reference clock (100 MHz): QPLL reference in normal operation (gt_refclk_ctrl), and
+# through ODIV2 / BUFG_GT the fabric copy used for the 10 MHz output and GTGREFCLK
+create_clock -period 10.000 -name mgt_refclk [get_ports clk_gt_internal_p]
