@@ -115,13 +115,29 @@ curl -sSL https://raw.githubusercontent.com/bmatiasruben/zPulse/main/install_zpu
 
 This single command will:
 
+- Detect the board (ZCU102 or Puzhi PZ-ZU7EV)
 - Clone the zPulse repository onto the board
-- Download the latest bitstream release assets (.bit and .hwh files)
-- Deploy the web server to `/home/ubuntu/Webserver`
-- Deploy the Jupyter notebook and overlay to `/home/root/jupyter_notebooks`
-- Compile the Si570 clock utility
-- Auto-detect the Si570 I2C bus and set up a systemd service to configure it at boot
+- Download the latest bitstream release assets (.bit and .hwh files) of that board
+- Deploy the web server to `/home/ubuntu/Webserver` (`/home/xilinx/Webserver` on the PZ-ZU7EV)
+- Deploy the Jupyter notebook and overlay to `/home/root/jupyter_notebooks` (`/home/xilinx/jupyter_notebooks` on the PZ-ZU7EV)
+- Compile the Si570 clock utility (ZCU102 only)
+- Auto-detect the Si570 I2C bus and set up a systemd service to configure it at boot (ZCU102 only)
 - Install Flask and set up a systemd service to start the web server at boot
+
+If the board is not detected the script stops without installing anything. Select it by hand with:
+
+```bash
+curl -sSL https://raw.githubusercontent.com/bmatiasruben/zPulse/main/install_zpulse.sh | sudo bash -s pz_zu7ev
+```
+
+The installer picks the release assets of the board by name, `zPulse_<board>_<rate>`, where the rate is the line rate in Gbps (`12_5` is 12.5 Gbps). They keep that name on the board, and both the web UI and the Jupyter GUI only list the bitstreams of the board they run on:
+
+| Board      | Argument   | Release assets                                      |
+| ---------- | ---------- | --------------------------------------------------- |
+| ZCU102     | `zcu102`   | `zPulse_zcu102_16.bit`, `zPulse_zcu102_16.hwh`      |
+| PZ-ZU7EV   | `pz_zu7ev` | `zPulse_pz_zu7ev_16.bit`, `zPulse_pz_zu7ev_16.hwh`  |
+
+The size of the waveform memories is read from the .hwh when the bitstream is loaded, so it doesn't need to be set anywhere.
 
 Once the script completes, the web UI is accessible at:
 
@@ -141,7 +157,7 @@ http://<board-ip>:9090
 
 The web UI is the recommended interface for controlling zPulse. Once the board is powered on, navigate to `http://<board-ip>:5000` from any browser on the same network. From there:
 
-1. Select a bitstream from the dropdown and click **Load Bitstream** — the FPGA will be programmed automatically and the resolution set based on the bitstream filename (e.g. `zPulse_16.bit` sets 62.5 ps resolution)
+1. Select a bitstream from the dropdown and click **Load Bitstream** — the FPGA will be programmed automatically and the resolution set based on the line rate after the board in the filename (e.g. `zPulse_zcu102_16.bit` sets 62.5 ps resolution). Only the bitstreams of the board are listed
 2. Use the channel tabs to configure each channel independently: period, delay, pulses (width and start), drive controls (pre/post emphasis and amplitude), fine phase, and enable/disable
 3. Settings are preserved server-side and visible to any browser connecting to the same board
 

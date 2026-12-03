@@ -41,7 +41,6 @@ architecture Behavioral of Top is
     signal tx_data                         : std_logic_vector(511 downto 0);
     signal w_txoutclk                      : std_logic_vector(7 downto 0);
     signal w_rxoutclk                      : std_logic_vector(7 downto 0);
-    signal w_qpll0outrefclk                : std_logic_vector(1 downto 0);
     signal tx_inhibit                      : std_logic_vector(7 downto 0) := (others => '1');
     signal tx_postcursor                   : std_logic_vector(39 downto 0);
     signal tx_precursor                    : std_logic_vector(39 downto 0);
@@ -62,6 +61,10 @@ architecture Behavioral of Top is
     signal phase_status                    : t_word_array;
     signal w_clk_ctrl                      : std_logic;
     signal tx_reset_done                   : std_logic_vector(0 downto 0);
+    -- QPLL reference clock: dedicated MGT clock, or the fabric clock locked to the external 10 MHz
+    signal w_refclksel                     : std_logic_vector(5 downto 0);
+    signal w_gt_reset                      : std_logic_vector(0 downto 0); -- vector: gtwiz_reset_all_in
+    signal w_gt_ext_mode                   : std_logic;
     signal tx_aligned                      : std_logic_vector(7 downto 0);
     signal drpclk                          : std_logic_vector(7 downto 0);
     signal drpaddr                         : std_logic_vector(79 downto 0);
@@ -83,7 +86,8 @@ architecture Behavioral of Top is
 
 begin
 
-    o_led(7 downto 2) <= (others => '0');
+    o_led(7 downto 3) <= (others => '0');
+    o_led(2)          <= w_gt_ext_mode; -- transceivers follow the external 10 MHz
     o_led(1)          <= w_ext_clk_locked;
     -- o_led(7 downto 5) <= w_clock_selector(2 downto 0);
     clk_10mhz_out <= w_clk_10_out;
@@ -97,7 +101,7 @@ begin
             -- gtwiz_buffbypass_tx_reset_in       => "0",
             -- gtwiz_buffbypass_tx_start_user_in  => "0",
             gtwiz_reset_clk_freerun_in         => w_clk_out_250,
-            gtwiz_reset_all_in                 => "0",
+            gtwiz_reset_all_in                 => w_gt_reset, -- QPLL re-lock (gt_refclk_ctrl)
             gtwiz_reset_tx_pll_and_datapath_in => "0",
             gtwiz_reset_tx_datapath_in         => "0",
             gtwiz_reset_rx_pll_and_datapath_in => "0",
@@ -105,11 +109,20 @@ begin
             -- Data --
             gtwiz_userdata_tx_in => tx_data,
             -- Clocks --
-            gtrefclk00_in(0)  => '0',
-            gtrefclk00_in(1)  => '0',
+            -- QPLL reference (gt_refclk_ctrl): the dedicated MGT clock (GTREFCLK0x, the quad above
+            -- gets it through the dedicated north/south routing), or GTGREFCLKx (fabric, follows the
+            -- external 10 MHz) while that is locked. Both QPLLs are wired the same, so the same HDL
+            -- serves every line rate: the GT wizard uses QPLL1 up to 12.5 Gbps and QPLL0 above
+            gtrefclk00_in(0)  => mgtrefclk_internal_single_ended,
+            gtrefclk00_in(1)  => mgtrefclk_internal_single_ended,
+            gtrefclk01_in(0)  => mgtrefclk_internal_single_ended,
+            gtrefclk01_in(1)  => mgtrefclk_internal_single_ended,
             gtgrefclk0_in(0)  => w_clk_to_gt,
             gtgrefclk0_in(1)  => w_clk_to_gt,
-            qpll0refclksel_in => "111111",
+            gtgrefclk1_in(0)  => w_clk_to_gt,
+            gtgrefclk1_in(1)  => w_clk_to_gt,
+            qpll0refclksel_in => w_refclksel,
+            qpll1refclksel_in => w_refclksel,
             txinhibit_in      => gt_tx_inhibit,
             -- TX phase interpolator / DRP (driven by tx_phase_ctrl)
             drpaddr_in         => drpaddr,
@@ -165,8 +178,6 @@ begin
             gtwiz_reset_tx_done_out       => tx_reset_done,
             gtwiz_reset_rx_done_out       => open,
             gtwiz_userdata_rx_out         => open,
-            qpll0outclk_out               => w_qpll0outrefclk,
-            qpll0outrefclk_out            => open,
             gthtxn_out                    => gthtxn_out,
             gthtxp_out                    => gthtxp_out,
             gtpowergood_out               => open,
@@ -182,6 +193,22 @@ begin
             drpdo_out          => drpdo,
             drprdy_out         => drprdy,
             txbufstatus_out    => txbufstatus
+        );
+
+    -- QPLL reference clock selection and recovery after a loss of lock
+    gt_refclk_ctrl_inst : entity work.gt_refclk_ctrl
+        generic map(
+            -- the Si570 clock pin is in quad X0Y2 (GTREFCLK00, 001); quad X0Y3 receives it from the
+            -- quad below on GTNORTHREFCLK1 (100), as routed
+            g_REFCLKSEL => "100001"
+        )
+        port map(
+            i_clk        => w_clk_ctrl,
+            i_ext_locked => w_ext_clk_locked,
+            i_tx_done    => tx_reset_done(0),
+            o_ext_mode   => w_gt_ext_mode,
+            o_refclksel  => w_refclksel,
+            o_gt_reset   => w_gt_reset(0)
         );
 
     -- TX phase control
