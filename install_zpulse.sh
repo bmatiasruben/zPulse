@@ -8,6 +8,7 @@ set -e
 #   curl -sSL .../install_zpulse.sh | sudo bash -s pz_zu7ev
 
 REPO="https://github.com/bmatiasruben/zPulse"
+BRANCH="${ZPULSE_BRANCH:-main}"
 
 # ── Board detection ───────────────────────────────────────────────────────────
 detect_board() {
@@ -83,11 +84,17 @@ apt-get install -y -qq git build-essential i2c-tools curl jq
 # ── 2. Clone repo ─────────────────────────────────────────────────────────────
 echo "[2/7] Cloning repository..."
 if [ -d "$CLONE_DIR" ]; then
-    echo "  Directory exists, pulling latest..."
-    cd "$CLONE_DIR" && git pull
+    echo "  Directory exists, updating to latest $BRANCH..."
+    # The clone is only a source to copy from: force it to match the remote branch,
+    # even if it was left on another (possibly deleted) branch or has local changes.
+    git -C "$CLONE_DIR" remote set-url origin "$REPO"
+    git -C "$CLONE_DIR" fetch --prune origin "$BRANCH"
+    git -C "$CLONE_DIR" checkout -B "$BRANCH" "origin/$BRANCH"
+    git -C "$CLONE_DIR" reset --hard "origin/$BRANCH"
+    git -C "$CLONE_DIR" branch --set-upstream-to="origin/$BRANCH" "$BRANCH"
 else
     # no submodules: Hog and tx_phase_aligner are only needed to build the bitstream
-    git clone "$REPO" "$CLONE_DIR"
+    git clone --branch "$BRANCH" "$REPO" "$CLONE_DIR"
 fi
 
 # ── 3. Download latest bitstream release assets ───────────────────────────────
