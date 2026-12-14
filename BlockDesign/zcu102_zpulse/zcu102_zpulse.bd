@@ -1,7 +1,7 @@
 {
   "design": {
     "design_info": {
-      "boundary_crc": "0x7AE4526F20A1E0B2",
+      "boundary_crc": "0x7AE4526FDDE1AD09",
       "device": "xczu9eg-ffvb1156-2-e",
       "name": "zcu102_zpulse",
       "rev_ctrl_bd_flag": "RevCtrlBdOff",
@@ -395,8 +395,8 @@
             "value_src": "default_prop"
           },
           "FREQ_HZ": {
-            "value": "100000000",
-            "value_src": "default_prop"
+            "value": "99990005",
+            "value_src": "user_prop"
           },
           "FREQ_TOLERANCE_HZ": {
             "value": "0",
