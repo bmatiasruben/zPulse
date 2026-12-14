@@ -3732,7 +3732,7 @@
             "value": "80.662"
           },
           "CLKOUT1_REQUESTED_OUT_FREQ": {
-            "value": "250"
+            "value": "250.0"
           },
           "CLKOUT2_JITTER": {
             "value": "99.538"

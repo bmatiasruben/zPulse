@@ -16,6 +16,8 @@ The waveform for each channel can be configured independently, including period 
 
 Moreover, when modifying any of the waveforms, the system does not power-off and then on, allowing the signals to maintain phase-locking with any detection device at the output, yet another key requirement for some applications.
 
+All channels read their waveform memory from a common timebase (the word played is the number of clock cycles since the bitstream was loaded, modulo the length of the waveform). The relative timing between channels therefore only depends on their waveforms: it is the same after every boot or bitstream load, no matter in which order or when the channels are written, and changing one channel does not move the others.
+
 Finally, it allows you to save and load settings for all channels, since at re-compilation of the GUI all settings are lost (_oops_).
 
 ## Installation
